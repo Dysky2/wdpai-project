@@ -1,7 +1,7 @@
 # CI/CD for the production stack (docker-compose.prod.yaml):
 #   test   -> php -l + PHPUnit inside the php image built with dev dependencies
 #   build  -> nginx, php (APP_BUILD_ENV=production) and db images pushed to GHCR (tags: latest, sha)
-#   deploy -> copies docker-compose.prod.yaml (+ backup.sh) to the VPS over SSH, pulls and restarts
+#   deploy -> copies docker-compose.prod.yaml (as docker-compose.yaml) + backup.sh to the VPS over SSH, pulls and restarts
 #
 # Repository secrets (Settings -> Secrets and variables -> Actions):
 #   VPS_HOST, VPS_USER, VPS_SSH_KEY (private key, the public one in ~/.ssh/authorized_keys on the VPS),
@@ -162,8 +162,11 @@ jobs:
       - name: Copy compose file and backup script
         run: |
           set -euo pipefail
-          ssh vps "mkdir -p '$VPS_APP_DIR' && test -f '$VPS_APP_DIR/.env' || { echo '.env missing in $VPS_APP_DIR (create it from .env.production.example)' >&2; exit 1; }"
-          scp docker-compose.prod.yaml docker/db/backup.sh .env.production.example "vps:$VPS_APP_DIR/"
+          ssh vps "mkdir -p '$VPS_APP_DIR'"
+          scp docker/db/backup.sh .env.production.example "vps:$VPS_APP_DIR/"
+          ssh vps "test -f '$VPS_APP_DIR/.env' || { echo '.env missing in $VPS_APP_DIR (create it from .env.production.example copied there)' >&2; exit 1; }"
+          # On the VPS the production file is the default compose file, so plain `docker compose` works there.
+          scp docker-compose.prod.yaml "vps:$VPS_APP_DIR/docker-compose.yaml"
 
       # The job token is valid only while the job runs: log in, pull, then log out again so that no
       # expiring credential stays in ~/.docker/config.json on the shared VPS.
@@ -177,10 +180,10 @@ jobs:
             cd '$VPS_APP_DIR'
             docker login ghcr.io -u '$GHCR_USER' --password-stdin
             trap 'docker logout ghcr.io >/dev/null' EXIT
-            docker compose -f docker-compose.prod.yaml pull
-            docker compose -f docker-compose.prod.yaml up -d --remove-orphans
+            docker compose pull
+            docker compose up -d --remove-orphans
             docker image prune -f
-            docker compose -f docker-compose.prod.yaml ps"
+            docker compose ps"
 
       - name: Clean up SSH key
         if: always()
