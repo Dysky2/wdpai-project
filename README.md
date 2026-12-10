@@ -479,7 +479,7 @@ Workflow `.github/workflows/deploy.yml` (push do `main` lub ręczny `workflow_di
 
 1. **test**: `php -l` i PHPUnit w obrazie PHP.
 2. **build**: obrazy `ghcr.io/dysky2/wdpai-project-{nginx,php,db}` z tagami `latest` i SHA commita.
-3. **deploy**: przez SSH kopiuje na VPS `docker-compose.prod.yaml`, `backup.sh` i `.env.production.example`, loguje się do GHCR tokenem joba, wykonuje `docker compose pull` i `up -d`, czyści nieużywane obrazy i wylogowuje z GHCR.
+3. **deploy**: przez SSH kopiuje na VPS `backup.sh`, `.env.production.example` oraz `docker-compose.prod.yaml` zapisany jako `docker-compose.yaml` (na VPS wystarczy samo `docker compose ...`), loguje się do GHCR tokenem joba, wykonuje `docker compose pull` i `up -d`, czyści nieużywane obrazy i wylogowuje z GHCR.
 
 Plik `.env` produkcji istnieje wyłącznie na VPS; nie trafia do gita ani do CI.
 
@@ -489,8 +489,8 @@ Plik `.env` produkcji istnieje wyłącznie na VPS; nie trafia do gita ani do CI.
 
 1. Utwórz katalog z `VPS_APP_DIR` i dodaj klucz publiczny deploya do `~/.ssh/authorized_keys`.
 2. Utwórz `.env` na podstawie `.env.production.example` z repozytorium (workflow wymaga istniejącego `.env`, więc pierwszy raz skopiuj wzorzec ręcznie, np. `scp`) i ustaw `chmod 600 .env`.
-3. W `.env` ustaw: `APP_PORT` (wolny port powyżej 1024), `DB_PASSWORD` (`openssl rand -base64 24`), `SESSION_SECURE_COOKIE=false` (HTTP), `IMAGE_TAG=latest`.
-4. Rollback: wpisz w `IMAGE_TAG` SHA wcześniejszego commita i uruchom workflow ponownie (lub `docker compose -f docker-compose.prod.yaml up -d` na VPS).
+3. W `.env` ustaw: `APP_PORT=10330` (projekt ma na VPS porty 10330–10339; Mailpit 10331, PgAdmin 10332 na 127.0.0.1), `DB_PASSWORD` (`openssl rand -hex 24`), `SESSION_SECURE_COOKIE=false` (HTTP), `IMAGE_TAG=latest`.
+4. Rollback: wpisz w `IMAGE_TAG` SHA wcześniejszego commita i uruchom workflow ponownie (lub `docker compose pull && docker compose up -d` na VPS).
 
 ## Zasady developmentu
 
