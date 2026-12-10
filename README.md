@@ -452,7 +452,7 @@ Każdy punkt ma wskazanie pliku i linii oraz sposób weryfikacji. Kolumna „Tes
 | 7 | Autoryzacja: role | `src/Middleware/RoleMiddleware.php:30-35` (`ForbiddenException`) | `TEAM_PRINCIPAL` na `GET /stewards/adjudicate/1` → 403; na `POST /api/incidents/1/investigate` z poprawnym tokenem CSRF → 403 JSON `forbidden` |
 | 8 | Autoryzacja: własność zasobu | `src/Service/IncidentService.php:227-236` (`getForUser`: 404 gdy brak oraz 404 gdy sprawa obcego zespołu; ta sama odpowiedź uniemożliwia enumerację numerów cudzych spraw); protest może zgłosić tylko szef zespołu: `:215` | szef Mercedesa: `/incidents/1`, `/5`, `/12` (cudze sprawy) oraz nieistniejące `/20`, `/27` → 404 (identyczna odpowiedź); `/incidents/0` i `/incidents/abc` → 400 |
 | 9 | CSRF: token w sesji + `hash_equals`, każdy POST | `src/Http/Session.php:93` (`bin2hex(random_bytes(32))`), `src/Middleware/CsrfMiddleware.php:18` (`SAFE_METHODS`: tylko GET/HEAD/OPTIONS pomijane), `:31-32` (`hash_equals`, `CsrfTokenException` → 403 `csrf_invalid`); w każdej trasie POST w `config/routes.php:27-30` (trasy: `:37-58`) (kolejność: sesja 401 → CSRF 403 `csrf_invalid` → rola 403 `forbidden`; test `tests/Unit/Http/SecurityMiddlewareOrderTest.php`); formularze: `src/View/ViewHelper.php:84-87` (`csrfField`); Fetch: `public/views/layout.html.php:13` + `public/js/api.js:12-17` (`X-CSRF-Token`) | `POST /login` bez tokenu → 403 (strona „Nieprawidłowy lub brakujący token CSRF”); `POST /api/incidents/1/investigate` jako sędzia bez nagłówka lub ze złym tokenem → 403 JSON `{"error":{"code":"csrf_invalid",…}}`; bez sesji → 401 |
-| 10 | Sesja: flagi ciasteczka | `src/Http/Session.php:124` (`HttpOnly`), `:125` (`SameSite=Lax`), `:123` (`Secure` z `Config::isSessionCookieSecure()`), `:31` (`use_strict_mode`); `src/Core/Config.php:45-53` (`isSessionCookieSecure`: zmienna `SESSION_SECURE_COOKIE`, a gdy pusta, domyślnie wg `APP_ENV`, czyli włączona na produkcji); `docker-compose.prod.yaml:12` (`SESSION_SECURE_COOKIE: ${SESSION_SECURE_COOKIE:-true}`); test `tests/Unit/Core/ConfigTest.php` | na produkcji (HTTPS): `Set-Cookie: PHPSESSID=...; path=/; secure; HttpOnly; SameSite=Lax`; lokalnie (HTTP, `APP_ENV=local`) bez `secure` |
+| 10 | Sesja: flagi ciasteczka | `src/Http/Session.php:124` (`HttpOnly`), `:125` (`SameSite=Lax`), `:123` (`Secure` z `Config::isSessionCookieSecure()`), `:31` (`use_strict_mode`); `src/Core/Config.php:45-53` (`isSessionCookieSecure`: zmienna `SESSION_SECURE_COOKIE`, a gdy pusta, domyślnie wg `APP_ENV`, czyli włączona na produkcji); `docker-compose.prod.yaml:16` (`SESSION_SECURE_COOKIE: ${SESSION_SECURE_COOKIE:-false}`); test `tests/Unit/Core/ConfigTest.php` | na produkcji po zwykłym HTTP: `Set-Cookie: PHPSESSID=...; path=/; HttpOnly; SameSite=Lax` (bez `Secure`, bo przeglądarka nie odesłałaby takiego ciasteczka po HTTP); flagę `Secure` włącza `SESSION_SECURE_COOKIE=true` w `.env` na VPS, gdy pojawi się TLS. Brak szyfrowania ruchu to zaakceptowane ryzyko wdrożenia demonstracyjnego |
 | 11 | Sesja: regeneracja ID po logowaniu | `src/Http/Session.php:84` (`session_regenerate_id(true)`) | – |
 | 12 | Strony chronione bez cache | `src/Middleware/AuthMiddleware.php:29` (`Cache-Control: no-store, private`) | `GET /incidents` (zalogowany) → nagłówek `Cache-Control: no-store, private` |
 | 13 | Upload: prawdziwy MIME, limit, losowa nazwa | `src/Service/Upload/UploadService.php:13` (`MAX_BYTES` = 5 MB), `:59` (`finfo`), `:64` (`getimagesize`, obraz musi się zdekodować), `:21-24` (lista dozwolonych typów jpg/png), `:74` (`bin2hex(random_bytes(16))`); limit transportowy `docker/nginx/nginx.conf:8` | `tests/Unit/Service/UploadServiceTest.php` |
@@ -471,7 +471,26 @@ Numery linii w tabeli dotyczą stanu repozytorium na commicie `9602d3b` (HEAD `o
 
 ## Deploy
 
-Aplikacja jest wdrożona na VPS (Docker, HTTPS) i działa pod adresem: **`https://<subdomena>.duckdns.org:<port>`** *(adres zostanie uzupełniony po wdrożeniu)*. Do logowania służą konta demo z sekcji „Baza danych”.
+Aplikacja jest wdrożona na współdzielonym VPS (Docker Compose, zwykły HTTP, bez TLS: świadoma decyzja) i działa pod adresem: **`http://<host VPS>:<APP_PORT>`** *(adres zostanie uzupełniony po wdrożeniu)*. Do logowania służą konta demo z sekcji „Baza danych”.
+
+### Pipeline CI/CD
+
+Workflow `.github/workflows/deploy.yml` (push do `main` lub ręczny `workflow_dispatch`): GitHub Actions → GHCR → VPS.
+
+1. **test**: `php -l` i PHPUnit w obrazie PHP.
+2. **build**: obrazy `ghcr.io/dysky2/wdpai-project-{nginx,php,db}` z tagami `latest` i SHA commita.
+3. **deploy**: przez SSH kopiuje na VPS `docker-compose.prod.yaml`, `backup.sh` i `.env.production.example`, loguje się do GHCR tokenem joba, wykonuje `docker compose pull` i `up -d`, czyści nieużywane obrazy i wylogowuje z GHCR.
+
+Plik `.env` produkcji istnieje wyłącznie na VPS; nie trafia do gita ani do CI.
+
+**Sekrety GitHub** (Settings → Secrets and variables → Actions): `VPS_HOST`, `VPS_USER`, `VPS_SSH_KEY` (klucz prywatny), `VPS_APP_DIR` (ścieżka bezwzględna katalogu aplikacji na VPS); opcjonalnie `VPS_PORT` (domyślnie 22) i `VPS_KNOWN_HOSTS` (wynik `ssh-keyscan`; bez niego klucz hosta jest akceptowany przy pierwszym połączeniu).
+
+**Jednorazowo na VPS** (wymagane Docker Engine 25+ i Compose 2.20.2+):
+
+1. Utwórz katalog z `VPS_APP_DIR` i dodaj klucz publiczny deploya do `~/.ssh/authorized_keys`.
+2. Utwórz `.env` na podstawie `.env.production.example` z repozytorium (workflow wymaga istniejącego `.env`, więc pierwszy raz skopiuj wzorzec ręcznie, np. `scp`) i ustaw `chmod 600 .env`.
+3. W `.env` ustaw: `APP_PORT` (wolny port powyżej 1024), `DB_PASSWORD` (`openssl rand -base64 24`), `SESSION_SECURE_COOKIE=false` (HTTP), `IMAGE_TAG=latest`.
+4. Rollback: wpisz w `IMAGE_TAG` SHA wcześniejszego commita i uruchom workflow ponownie (lub `docker compose -f docker-compose.prod.yaml up -d` na VPS).
 
 ## Zasady developmentu
 
