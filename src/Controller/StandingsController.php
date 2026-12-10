@@ -59,27 +59,27 @@ final class StandingsController extends AbstractController
         return [
             [
                 'label' => $this->view->t('standings.kpi_tracked'),
-                'value' => $this->view->t('standings.kpi_drivers', ['count' => $kpis['total']]),
+                'value' => $this->view->tp('standings.kpi_drivers', (int) $kpis['total']),
                 'caption' => $this->view->t('standings.kpi_tracked_caption'),
                 'icon' => '☰',
             ],
             [
                 'label' => $this->view->t('standings.kpi_critical'),
                 'value' => $kpis['top']['name'],
-                'caption' => $this->view->t('standings.kpi_critical_caption', ['points' => $kpis['top']['points'], 'left' => $kpis['toBan']]),
+                'caption' => $this->view->tp('standings.kpi_critical_caption', (int) $kpis['toBan'], ['points' => $kpis['top']['points'], 'left' => $kpis['toBan']]),
                 'icon' => '⚠',
                 'tone' => 'accent',
             ],
             [
                 'label' => $this->view->t('standings.kpi_pending'),
-                'value' => $this->view->t('standings.kpi_cases', ['count' => $kpis['pending']]),
+                'value' => $this->view->tp('standings.kpi_cases', (int) $kpis['pending']),
                 'caption' => $this->view->t('standings.kpi_pending_caption'),
                 'icon' => '⚑',
                 'tone' => 'warning',
             ],
             [
                 'label' => $this->view->t('standings.kpi_clean'),
-                'value' => $this->view->t('standings.kpi_drivers', ['count' => $kpis['clean']]),
+                'value' => $this->view->tp('standings.kpi_drivers', (int) $kpis['clean']),
                 'caption' => $this->view->t('standings.kpi_clean_caption', ['percent' => $kpis['cleanPercent']]),
                 'icon' => '✔',
             ],

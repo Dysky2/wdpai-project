@@ -8,7 +8,7 @@
     <?php if ($activeGrandPrix !== null): ?>
         <div class="session-chip">
             <span class="session-chip__label"><?= $view->te('incidents.active_session') ?></span>
-            <strong><?= $view->e($activeGrandPrix->getName()) ?> • <?= $view->te('incidents.laps_short', ['count' => $activeGrandPrix->getTotalLaps()]) ?></strong>
+            <strong><?= $view->e($activeGrandPrix->getName()) ?> • <?= $view->tpe('incidents.laps_short', $activeGrandPrix->getTotalLaps()) ?></strong>
         </div>
     <?php endif; ?>
 </header>
@@ -91,7 +91,7 @@
         </table>
 
         <div class="table-footer">
-            <p data-incidents-summary role="status"><?= $view->te('incidents.summary', ['shown' => (int) $shown, 'total' => (int) $total]) ?></p>
+            <p data-incidents-summary role="status"><?= $view->tpe('incidents.summary', (int) $total, ['shown' => (int) $shown, 'total' => (int) $total]) ?></p>
             <div data-incidents-pager>
                 <?php require __DIR__ . '/../partials/pagination.html.php'; ?>
             </div>

@@ -45,6 +45,26 @@ final class ViewHelper
         return $this->e($this->t($key, $params));
     }
 
+    /**
+     * Translation with the plural form for $count (":count" placeholder filled in), e.g. "2 sprawy", "5 spraw".
+     *
+     * @param array<string, scalar> $params
+     */
+    public function tp(string $key, int $count, array $params = []): string
+    {
+        return $this->translator->translatePlural($key, $count, $params);
+    }
+
+    /**
+     * Escaped plural translation for direct output in templates.
+     *
+     * @param array<string, scalar> $params
+     */
+    public function tpe(string $key, int $count, array $params = []): string
+    {
+        return $this->e($this->tp($key, $count, $params));
+    }
+
     /** JSON of the "js.*" texts for the page's script-readable <script type="application/json"> block. */
     public function scriptMessagesJson(): string
     {

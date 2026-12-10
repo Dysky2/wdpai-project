@@ -20,6 +20,7 @@ final class Translator
     public function __construct(
         private readonly LanguageProviderInterface $language,
         private readonly string $langDir,
+        private readonly PluralRules $plurals = new PluralRules(),
     ) {
     }
 
@@ -31,10 +32,36 @@ final class Translator
     /** @param array<string, scalar> $params values replace ":name" placeholders */
     public function translate(string $key, array $params = []): string
     {
-        $text = $this->dictionary($this->getLang())[$key]
-            ?? $this->dictionary(self::DEFAULT_LANG)[$key]
-            ?? $key;
+        return $this->replace($this->lookup($key)[0], $params);
+    }
 
+    /**
+     * Plural text ("one|few|many" in Polish, "one|other" in English, see PluralRules) in the form for $count.
+     * $count is also available as the ":count" placeholder unless $params sets it.
+     *
+     * @param array<string, scalar> $params
+     */
+    public function translatePlural(string $key, int $count, array $params = []): string
+    {
+        [$text, $lang] = $this->lookup($key);
+
+        return $this->replace($this->plurals->select($text, $lang, $count), $params + ['count' => $count]);
+    }
+
+    /** @return array{0: string, 1: string} text and the language it was found in (the key itself when missing) */
+    private function lookup(string $key): array
+    {
+        $lang = $this->getLang();
+        if (isset($this->dictionary($lang)[$key])) {
+            return [$this->dictionary($lang)[$key], $lang];
+        }
+
+        return [$this->dictionary(self::DEFAULT_LANG)[$key] ?? $key, self::DEFAULT_LANG];
+    }
+
+    /** @param array<string, scalar> $params */
+    private function replace(string $text, array $params): string
+    {
         foreach ($params as $name => $value) {
             $text = str_replace(':' . $name, (string) $value, $text);
         }
