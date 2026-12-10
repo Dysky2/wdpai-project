@@ -6,9 +6,9 @@
         <p class="page-header__lead"><?= $view->te('incidents.lead') ?></p>
     </div>
     <?php if ($activeGrandPrix !== null): ?>
-        <div class="session-chip">
+        <div class="session-chip" data-session-chip>
             <span class="session-chip__label"><?= $view->te('incidents.active_session') ?></span>
-            <strong><?= $view->e($activeGrandPrix->getName()) ?> • <?= $view->te('incidents.laps_short', ['count' => $activeGrandPrix->getTotalLaps()]) ?></strong>
+            <strong data-session-text><?= $view->e($activeGrandPrix->getName()) ?> • <?= $view->te('incidents.laps_short', ['count' => $activeGrandPrix->getTotalLaps()]) ?></strong>
         </div>
     <?php endif; ?>
 </header>
@@ -24,9 +24,9 @@
         <div class="form-field">
             <label class="visually-hidden" for="gp"><?= $view->te('incidents.gp_label') ?></label>
             <select id="gp" name="gp">
-                <option value="all"<?= $gpValue === 'all' ? ' selected' : '' ?>><?= $view->te('incidents.all_gp') ?></option>
+                <option value="all"<?= $gpValue === 'all' ? ' selected' : '' ?><?= $activeGrandPrix !== null ? ' data-session="' . $view->e($activeGrandPrix->getName()) . ' • ' . $view->te('incidents.laps_short', ['count' => $activeGrandPrix->getTotalLaps()]) . '"' : '' ?>><?= $view->te('incidents.all_gp') ?></option>
                 <?php foreach ($grandsPrix as $grandPrix): ?>
-                    <option value="<?= $grandPrix->getId() ?>"<?= $gpValue === (string) $grandPrix->getId() ? ' selected' : '' ?>><?= $view->e($grandPrix->getName()) ?></option>
+                    <option value="<?= $grandPrix->getId() ?>"<?= $gpValue === (string) $grandPrix->getId() ? ' selected' : '' ?> data-session="<?= $view->e($grandPrix->getName()) ?> • <?= $view->te('incidents.laps_short', ['count' => $grandPrix->getTotalLaps()]) ?>"><?= $view->e($grandPrix->getName()) ?></option>
                 <?php endforeach; ?>
             </select>
         </div>
@@ -41,7 +41,7 @@
     <nav class="chips" aria-label="<?= $view->te('incidents.status_filter_aria') ?>" data-incidents-chips>
         <?php foreach ($chips as $chip): ?>
             <a class="chip<?= $chip['active'] ? ' chip--active' : '' ?>" href="<?= $view->e($chip['href']) ?>"<?= $chip['active'] ? ' aria-current="true"' : '' ?>>
-                <?= $view->e($chip['label']) ?> (<?= (int) $chip['count'] ?>)
+                <?= $view->e($chip['label']) ?> <span data-chip-count>(<?= (int) $chip['count'] ?>)</span>
             </a>
         <?php endforeach; ?>
     </nav>
