@@ -1,0 +1,187 @@
+# CI/CD for the production stack (docker-compose.prod.yaml):
+#   test   -> php -l + PHPUnit inside the php image built with dev dependencies
+#   build  -> nginx, php (APP_BUILD_ENV=production) and db images pushed to GHCR (tags: latest, sha)
+#   deploy -> copies docker-compose.prod.yaml (+ backup.sh) to the VPS over SSH, pulls and restarts
+#
+# Repository secrets (Settings -> Secrets and variables -> Actions):
+#   VPS_HOST, VPS_USER, VPS_SSH_KEY (private key, the public one in ~/.ssh/authorized_keys on the VPS),
+#   VPS_APP_DIR (absolute path on the VPS with the hand-made .env), VPS_PORT (optional, default 22),
+#   VPS_KNOWN_HOSTS (optional: `ssh-keyscan -p <port> <host>` output; without it the key is trusted on first use).
+# The deploy pulls IMAGE_TAG from the VPS .env (default `latest` = the images just pushed); a commit SHA there
+# pins or rolls back. Replaced `latest` images become dangling and are removed by `docker image prune -f`.
+# The production .env lives only on the VPS; it is never stored in GitHub or passed through CI.
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  REGISTRY: ghcr.io
+
+jobs:
+  test:
+    name: Lint and unit tests
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4.2.2
+
+      - uses: docker/setup-buildx-action@v3.10.0
+
+      # Same Dockerfile as production, but with dev dependencies (PHPUnit). Not pushed anywhere.
+      - name: Build test image
+        uses: docker/build-push-action@v6.15.0
+        with:
+          context: .
+          file: docker/php/Dockerfile
+          build-args: APP_BUILD_ENV=local
+          tags: apexsteward-ci-php:test
+          load: true
+          cache-from: type=gha,scope=php-test
+          cache-to: type=gha,mode=max,scope=php-test
+
+      - name: php -l
+        run: >-
+          docker run --rm apexsteward-ci-php:test sh -c
+          'set -e; for f in $(find src public bin config -name "*.php"); do php -l "$f" > /dev/null || exit 1; done; echo "php -l: OK"'
+
+      - name: PHPUnit
+        run: docker run --rm apexsteward-ci-php:test vendor/bin/phpunit
+
+  build:
+    name: Build and push ${{ matrix.image }}
+    needs: test
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          # Names must match the images in docker-compose.prod.yaml.
+          - image: nginx
+            dockerfile: docker/nginx/Dockerfile.prod
+            build-args: ""
+          - image: php
+            dockerfile: docker/php/Dockerfile
+            build-args: APP_BUILD_ENV=production
+          - image: db
+            dockerfile: docker/db/Dockerfile
+            build-args: ""
+    steps:
+      - uses: actions/checkout@v4.2.2
+
+      - name: Image name (GHCR requires lowercase)
+        id: name
+        run: echo "prefix=${REGISTRY}/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@v3.10.0
+
+      - uses: docker/login-action@v3.4.0
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Tags and labels
+        id: meta
+        uses: docker/metadata-action@v5.7.0
+        with:
+          images: ${{ steps.name.outputs.prefix }}-${{ matrix.image }}
+          tags: |
+            type=raw,value=latest
+            type=sha,format=long,prefix=
+
+      - name: Build and push
+        uses: docker/build-push-action@v6.15.0
+        with:
+          context: .
+          file: ${{ matrix.dockerfile }}
+          build-args: ${{ matrix.build-args }}
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=${{ matrix.image }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.image }}
+
+  deploy:
+    name: Deploy to VPS
+    needs: build
+    runs-on: ubuntu-24.04
+    environment: production
+    permissions:
+      contents: read
+      packages: read
+    env:
+      VPS_HOST: ${{ secrets.VPS_HOST }}
+      VPS_PORT: ${{ secrets.VPS_PORT }}
+      VPS_USER: ${{ secrets.VPS_USER }}
+      VPS_APP_DIR: ${{ secrets.VPS_APP_DIR }}
+    steps:
+      - uses: actions/checkout@v4.2.2
+
+      - name: Configure SSH
+        env:
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          for v in VPS_HOST VPS_USER VPS_APP_DIR VPS_SSH_KEY; do
+            [ -n "${!v}" ] || { echo "::error::secret $v is not set"; exit 1; }
+          done
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          port="${VPS_PORT:-22}"
+          # Pin the host key with the optional VPS_KNOWN_HOSTS secret (ssh-keyscan output); otherwise trust on first use.
+          if [ -n "$VPS_KNOWN_HOSTS" ]; then
+            printf '%s\n' "$VPS_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          else
+            ssh-keyscan -p "$port" -H "$VPS_HOST" > ~/.ssh/known_hosts 2>/dev/null
+          fi
+          {
+            echo "Host vps"
+            echo "  HostName $VPS_HOST"
+            echo "  Port $port"
+            echo "  User $VPS_USER"
+            echo "  IdentityFile ~/.ssh/id_deploy"
+            echo "  IdentitiesOnly yes"
+            echo "  BatchMode yes"
+          } > ~/.ssh/config
+          chmod 600 ~/.ssh/config
+
+      - name: Copy compose file and backup script
+        run: |
+          set -euo pipefail
+          ssh vps "mkdir -p '$VPS_APP_DIR' && test -f '$VPS_APP_DIR/.env' || { echo '.env missing in $VPS_APP_DIR (create it from .env.production.example)' >&2; exit 1; }"
+          scp docker-compose.prod.yaml docker/db/backup.sh .env.production.example "vps:$VPS_APP_DIR/"
+
+      # The job token is valid only while the job runs: log in, pull, then log out again so that no
+      # expiring credential stays in ~/.docker/config.json on the shared VPS.
+      - name: Pull images and restart the stack
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GHCR_USER: ${{ github.actor }}
+        run: |
+          set -euo pipefail
+          printf '%s\n' "$GHCR_TOKEN" | ssh vps "set -e
+            cd '$VPS_APP_DIR'
+            docker login ghcr.io -u '$GHCR_USER' --password-stdin
+            trap 'docker logout ghcr.io >/dev/null' EXIT
+            docker compose -f docker-compose.prod.yaml pull
+            docker compose -f docker-compose.prod.yaml up -d --remove-orphans
+            docker image prune -f
+            docker compose -f docker-compose.prod.yaml ps"
+
+      - name: Clean up SSH key
+        if: always()
+        run: rm -f ~/.ssh/id_deploy
