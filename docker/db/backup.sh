@@ -2,22 +2,24 @@
 # Backup of the production stack (docker-compose.prod.yaml) into ./backups, no sudo or host cron:
 #   database  -> backups/apexsteward-db-<UTC>.sql.gz   (pg_dump, plain SQL with DROP ... IF EXISTS)
 #   evidence  -> backups/apexsteward-uploads-<UTC>.tar.gz
-# Usage on the VPS (the deploy workflow copies this script next to docker-compose.prod.yaml):
+# Usage on the VPS (the deploy workflow copies this script next to docker-compose.yaml):
 #   bash backup.sh            # in the app directory (VPS_APP_DIR)
 #   bash docker/db/backup.sh  # or from a repository checkout
-# Restore:  gunzip -c backups/<file>.sql.gz | docker compose -f docker-compose.prod.yaml exec -T db \
+# Restore (VPS):  gunzip -c backups/<file>.sql.gz | docker compose exec -T db \
 #             sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
 # Optional env: ENV_FILE (default .env), BACKUP_DIR (default backups), COMPOSE_PROJECT_NAME.
 set -euo pipefail
 
-# Work in the directory that holds docker-compose.prod.yaml (and .env).
+# Work in the directory that holds the production compose file (and .env).
 script_dir="$(cd "$(dirname "$0")" && pwd)"
-if [ -f "$script_dir/docker-compose.prod.yaml" ]; then
-    cd "$script_dir"
+if [ -f "$script_dir/docker-compose.yaml" ]; then
+    cd "$script_dir"                      # VPS: copied there as docker-compose.yaml
+    compose_file=docker-compose.yaml
 else
-    cd "$script_dir/../.."
+    cd "$script_dir/../.."                # repository checkout
+    compose_file=docker-compose.prod.yaml
 fi
-compose=(docker compose -f docker-compose.prod.yaml --env-file "${ENV_FILE:-.env}")
+compose=(docker compose -f "$compose_file" --env-file "${ENV_FILE:-.env}")
 dir="${BACKUP_DIR:-backups}"
 stamp="$(date -u +%Y%m%dT%H%M%SZ)"
 
