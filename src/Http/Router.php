@@ -21,6 +21,7 @@ use App\Middleware\MiddlewareInterface;
  *  - regex group:  /lang/(pl|en)    (a segment wrapped in parentheses is used as a raw regex)
  *
  * Query parameters are not part of the pattern; read them with Request::getQuery().
+ * HEAD is served by the matching GET route with the body removed.
  * Unknown paths give 404; HttpException thrown by a controller or middleware is rendered
  * as an HTML error page (or JSON error for /api/* paths).
  */
@@ -96,6 +97,12 @@ final class Router
 
     public function dispatch(Request $request): Response
     {
+        if ($request->getMethod() === 'HEAD') {
+            // Same status and headers as the GET route, never a body (RFC 9110 9.3.2);
+            // the action and middlewares see a plain GET, so CSRF and "isPost()" branches behave as for GET.
+            return $this->dispatch($request->withMethod('GET'))->setContent('');
+        }
+
         try {
             return $this->handle($request);
         } catch (HttpException $e) {

@@ -38,6 +38,20 @@ final class Request
         return $this->method;
     }
 
+    /** Copy of the request with another method (the Router answers HEAD through the GET route). */
+    public function withMethod(string $method): self
+    {
+        return new self(
+            strtoupper($method),
+            $this->uri,
+            $this->queryParams,
+            $this->parsedBody,
+            $this->server,
+            $this->cookies,
+            $this->files,
+        );
+    }
+
     public function isGet(): bool
     {
         return $this->method === 'GET';

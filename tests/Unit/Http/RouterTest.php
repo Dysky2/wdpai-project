@@ -76,4 +76,31 @@ final class RouterTest extends TestCase
         self::assertSame(500, $response->getStatusCode());
         self::assertStringNotContainsString('secret-detail', $response->getContent());
     }
+
+    public function testHeadIsServedByTheGetRouteWithoutBody(): void
+    {
+        $router = (new Router())->get('/api/probe', RouterTestController::class, 'method');
+
+        $response = $router->dispatch(new Request('HEAD', '/api/probe'));
+
+        self::assertSame(200, $response->getStatusCode());
+        self::assertSame('', $response->getContent());
+        self::assertSame('GET', $response->getHeaders()['X-Seen-Method'] ?? null);
+    }
+
+    public function testHeadKeepsTheErrorStatusOfTheGetRouteWithoutBody(): void
+    {
+        $badRequest = $this->dispatch('HEAD', '/api/incidents/abc');
+
+        self::assertSame(400, $badRequest->getStatusCode());
+        self::assertSame('', $badRequest->getContent());
+        self::assertSame(404, $this->dispatch('HEAD', '/api/nothing-here')->getStatusCode());
+    }
+
+    public function testHeadDoesNotMatchPostOnlyRoutes(): void
+    {
+        $router = (new Router())->post('/api/probe', RouterTestController::class, 'method');
+
+        self::assertSame(404, $router->dispatch(new Request('HEAD', '/api/probe'))->getStatusCode());
+    }
 }
