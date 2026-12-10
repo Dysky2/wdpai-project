@@ -287,4 +287,13 @@
 }
 
 .points-stepper { display: inline-flex; gap: 8px; }
-.dropzone__preview { margin-top: 8px; border-radius: var(--radius); }
+.dropzone__preview { margin-top: 8px; border-radius: var(--radius); max-width: 100%; max-height: 200px; }
+
+/* Long unbroken tokens (hashes, descriptions) must wrap instead of widening the page. */
+.dossier__main,
+.dossier__side { min-width: 0; }
+.evidence figcaption,
+.facts dd,
+.inset,
+.penalty-block dd,
+.driver-card { overflow-wrap: anywhere; }

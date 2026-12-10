@@ -717,3 +717,15 @@ img {
         padding: 0 0.6rem;
     }
 }
+
+/* Mobile logout lives in the bottom tab bar (the header button is hidden below 768 px). */
+.tabbar__form { display: contents; }
+.tabbar__button {
+    width: 100%;
+    border: 0;
+    background: none;
+    font: inherit;
+    font-size: 0.75rem;
+    cursor: pointer;
+}
+.tabbar__button:hover { color: var(--text); }

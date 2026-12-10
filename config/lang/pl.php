@@ -57,7 +57,7 @@ return [
     'login.heading' => 'Zaloguj się do panelu',
     'login.lead' => 'Wprowadź dane, aby kontynuować pracę.',
     'login.email' => 'Adres e-mail',
-    'login.email_placeholder' => 'np. toto@mercedes.f1',
+    'login.email_placeholder' => 'np. imie.nazwisko@zespol.pl',
     'login.password' => 'Hasło',
     'login.password_placeholder' => 'Wprowadź hasło',
     'login.submit' => 'Zaloguj się',
