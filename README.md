@@ -471,7 +471,7 @@ Numery linii w tabeli dotyczą stanu repozytorium na commicie `9602d3b` (HEAD `o
 
 ## Deploy
 
-Aplikacja jest wdrożona na współdzielonym VPS (Docker Compose, zwykły HTTP, bez TLS: świadoma decyzja) i działa pod adresem: **`http://<host VPS>:<APP_PORT>`** *(adres zostanie uzupełniony po wdrożeniu)*. Do logowania służą konta demo z sekcji „Baza danych”.
+Aplikacja jest wdrożona na współdzielonym VPS (Docker Compose, zwykły HTTP, bez TLS: świadoma decyzja) i działa pod adresem: **<http://51.68.140.22:10330>**. Do logowania służą konta demo z sekcji „Baza danych”.
 
 ### Pipeline CI/CD
 
