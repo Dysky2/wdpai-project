@@ -1,3 +1,4 @@
+# Project, containers, volumes and networks use the dysky_wdpai_ prefix (shared VPS naming rule).
 # Production stack for a shared VPS (no sudo, no firewall): every published port is public,
 # so only `server` (plain HTTP on ${APP_PORT}) is published.
 # Images are built by CI (.github/workflows/deploy.yml) and pulled from GHCR; this file needs no
@@ -5,7 +6,7 @@
 #   cp .env.production.example .env   # fill in every value, chmod 600 .env
 #   docker compose -f docker-compose.prod.yaml pull && docker compose -f docker-compose.prod.yaml up -d
 # Optional tools on 127.0.0.1 only (SSH tunnel): add `--profile tools`.
-name: apexsteward
+name: dysky_wdpai
 
 x-app-env: &app-env
   APP_NAME: ApexSteward
@@ -33,6 +34,7 @@ x-php-image: &php-image ${IMAGE_PREFIX:-ghcr.io/dysky2/wdpai-project}-php:${IMAG
 
 services:
   server:
+    container_name: dysky_wdpai_server
     image: ${IMAGE_PREFIX:-ghcr.io/dysky2/wdpai-project}-nginx:${IMAGE_TAG:-latest}
     ports:
       # The only published port: a free high port chosen on the VPS, never committed.
@@ -47,6 +49,7 @@ services:
       - app-network
 
   php:
+    container_name: dysky_wdpai_php
     image: *php-image
     environment: *app-env
     volumes:
@@ -69,6 +72,7 @@ services:
       - pg-network
 
   cron:
+    container_name: dysky_wdpai_cron
     # Same image as php (built with APP_BUILD_ENV=production, crontab baked in as /etc/crontabs/www-data).
     image: *php-image
     # crond does not inherit the container environment, so dump DB_*, APP_* and SMTP_* to /etc/cron.env first.
@@ -90,6 +94,7 @@ services:
       - pg-network
 
   db:
+    container_name: dysky_wdpai_db
     # postgres:16-alpine with db/ (schema and seed) baked in; the scripts run only on an empty volume.
     image: ${IMAGE_PREFIX:-ghcr.io/dysky2/wdpai-project}-db:${IMAGE_TAG:-latest}
     environment:
@@ -109,6 +114,7 @@ services:
 
   # --- Optional tools (`--profile tools`), bound to 127.0.0.1 only: open them through an SSH tunnel. ---
   mailpit:
+    container_name: dysky_wdpai_mailpit
     image: axllent/mailpit:v1.24.1
     profiles: ["tools"]
     environment:
@@ -121,6 +127,7 @@ services:
       - pg-network
 
   pgadmin-wdpai:
+    container_name: dysky_wdpai_pgadmin
     image: dpage/pgadmin4:9.3
     profiles: ["tools"]
     environment:
