@@ -106,6 +106,47 @@ function showError(message) {
     box.hidden = !message;
 }
 
+/** Chip links keep the current gp and q; only the status differs per chip. */
+function syncChipLinks(params) {
+    document.querySelectorAll('[data-incidents-chips] a.chip').forEach((chip) => {
+        const group = new URL(chip.href).searchParams.get('status') ?? 'all';
+        const next = new URLSearchParams();
+        next.set('status', group);
+        for (const key of ['q', 'gp']) {
+            if (params.has(key)) {
+                next.set(key, params.get(key));
+            }
+        }
+        chip.href = `/incidents?${next}`;
+    });
+}
+
+/** Counters come from meta.total of one request per status group (same gp and q); no contract change. */
+async function syncChipCounts() {
+    const chips = [...document.querySelectorAll('[data-incidents-chips] a.chip')];
+    await Promise.all(chips.map(async (chip) => {
+        const query = new URLSearchParams(new URL(chip.href).searchParams);
+        query.set('page', '1');
+        try {
+            const { meta } = await request('GET', `/api/incidents?${query}`);
+            const label = chip.querySelector('[data-chip-count]');
+            if (label) {
+                label.textContent = `(${meta.total})`;
+            }
+        } catch {
+            // The list itself reports errors; a stale counter is not fatal.
+        }
+    }));
+}
+
+function syncSessionChip() {
+    const text = document.querySelector('[data-session-text]');
+    const option = form.querySelector('select[name="gp"]')?.selectedOptions[0];
+    if (text && option?.dataset.session) {
+        text.textContent = option.dataset.session;
+    }
+}
+
 async function load(params, push = true) {
     results.setAttribute('aria-busy', 'true');
     showError(null);
@@ -122,6 +163,10 @@ async function load(params, push = true) {
         results.querySelector('[data-incidents-pager]').replaceChildren(
             ...[buildPager(meta, params)].filter(Boolean)
         );
+
+        syncChipLinks(params);
+        syncSessionChip();
+        syncChipCounts();
 
         if (push) {
             history.replaceState(null, '', `/incidents?${params}`);
