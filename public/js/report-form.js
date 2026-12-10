@@ -68,7 +68,7 @@ export function initReportForm() {
     ]);
 }
 
-/** Podgląd wybranego obrazu; URL tworzony przez createObjectURL i zwalniany przez revokeObjectURL. */
+/** Podgląd wybranego obrazu przez FileReader (data URL); blob: łamałby CSP img-src. */
 function initPreview(input) {
     const dropzone = input.closest('.form-field')?.querySelector('.dropzone');
     if (!dropzone) {
@@ -79,30 +79,30 @@ function initPreview(input) {
     preview.className = 'dropzone__preview';
     preview.alt = t('js.report.preview_alt');
     preview.hidden = true;
-    preview.style.maxWidth = '100%';
-    preview.style.maxHeight = '200px';
     dropzone.append(preview);
 
-    let objectUrl = null;
-    const release = () => {
-        if (objectUrl) {
-            URL.revokeObjectURL(objectUrl);
-            objectUrl = null;
-        }
+    let reader = null;
+    const clear = () => {
+        reader?.abort();
+        reader = null;
+        preview.removeAttribute('src');
+        preview.hidden = true;
     };
 
     input.addEventListener('change', () => {
-        release();
+        clear();
         const file = input.files?.[0];
-        if (file && file.type.startsWith('image/')) {
-            objectUrl = URL.createObjectURL(file);
-            preview.src = objectUrl;
-            preview.hidden = false;
-        } else {
-            preview.removeAttribute('src');
-            preview.hidden = true;
+        if (!file || !file.type.startsWith('image/')) {
+            return;
         }
+        const current = new FileReader();
+        reader = current;
+        current.addEventListener('load', () => {
+            if (reader === current && typeof current.result === 'string') {
+                preview.src = current.result;
+                preview.hidden = false;
+            }
+        });
+        current.readAsDataURL(file);
     });
-
-    window.addEventListener('pagehide', release);
 }

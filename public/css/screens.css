@@ -287,4 +287,4 @@
 }
 
 .points-stepper { display: inline-flex; gap: 8px; }
-.dropzone__preview { margin-top: 8px; border-radius: var(--radius); }
+.dropzone__preview { margin-top: 8px; border-radius: var(--radius); max-width: 100%; max-height: 200px; }
