@@ -57,7 +57,7 @@ return [
     'login.heading' => 'Log in to the console',
     'login.lead' => 'Enter your details to continue.',
     'login.email' => 'E-mail address',
-    'login.email_placeholder' => 'e.g. toto@mercedes.f1',
+    'login.email_placeholder' => 'e.g. name.surname@team.com',
     'login.password' => 'Password',
     'login.password_placeholder' => 'Enter your password',
     'login.submit' => 'Log in',
