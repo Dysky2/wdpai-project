@@ -42,4 +42,20 @@ final class IncidentListResult
     public function getActiveGrandPrix(): ?GrandPrix { return $this->activeGrandPrix; }
     /** @return list<GrandPrix> */
     public function getGrandsPrix(): array { return $this->grandsPrix; }
+
+    /**
+     * "meta" of GET /api/incidents. "counts" are the same per-status counters as the KPI cards and chips
+     * of the HTML log (role scope + Grand Prix; the status filter does not change them).
+     *
+     * @return array{page: int, perPage: int, total: int, counts: array<string, int>}
+     */
+    public function toApiMeta(): array
+    {
+        return [
+            'page' => $this->page,
+            'perPage' => $this->perPage,
+            'total' => $this->total,
+            'counts' => $this->counts,
+        ];
+    }
 }
