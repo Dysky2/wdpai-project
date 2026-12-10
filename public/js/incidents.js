@@ -1,4 +1,4 @@
-import { t } from './i18n.js';
+import { t, tp } from './i18n.js';
 import { request } from './api.js';
 
 const results = document.querySelector('[data-incidents-results]');
@@ -159,7 +159,7 @@ async function load(params, push = true) {
         results.querySelector('[data-incidents-empty]').hidden = data.length > 0;
         results.querySelector('[data-incidents-table]').hidden = data.length === 0;
         results.querySelector('[data-incidents-summary]').textContent =
-            t('js.incidents.summary', { shown: data.length, total: meta.total });
+            tp('js.incidents.summary', meta.total, { shown: data.length, total: meta.total });
         results.querySelector('[data-incidents-pager]').replaceChildren(
             ...[buildPager(meta, params)].filter(Boolean)
         );

@@ -67,7 +67,7 @@
                         <td class="cell-expiry">
                             <?php if ($row['expiry'] !== null): ?>
                                 <strong><?= $view->e($row['expiry']) ?></strong>
-                                <small><?= $view->te('standings.days_left', ['days' => (int) $row['daysRemaining']]) ?></small>
+                                <small><?= $view->tpe('standings.days_left', (int) $row['daysRemaining'], ['days' => (int) $row['daysRemaining']]) ?></small>
                             <?php else: ?>
                                 <span class="text-muted"><?= $view->te('standings.no_expiry') ?></span>
                             <?php endif; ?>
@@ -84,7 +84,7 @@
         </table>
 
         <div class="table-footer">
-            <p><?= $view->te('standings.summary', ['shown' => (int) $shown, 'total' => (int) $total]) ?></p>
+            <p><?= $view->tpe('standings.summary', (int) $total, ['shown' => (int) $shown, 'total' => (int) $total]) ?></p>
             <?php require __DIR__ . '/../partials/pagination.html.php'; ?>
         </div>
     </div>

@@ -77,7 +77,8 @@ final class StewardController extends AbstractController
             'pageTitle' => $this->view->t('adjudicate.page_title', ['code' => $incident['code']]),
             'incident' => $incident,
             'articles' => $form->getArticleOptions(),
-            'selectedArticle' => $old['article_id'] ?? '',
+            // After a validation error the submitted article stays selected; otherwise the one cited in the protest.
+            'selectedArticle' => $old['article_id'] ?? (string) ($form->getDefaultArticleId() ?? ''),
             'sanctions' => $form->getSanctions(),
             'defaultSanction' => $old['sanction'] ?? $form->getDefaultSanction()->toField(),
             'defaultPoints' => isset($old['points']) ? (int) $old['points'] : $form->getDefaultPoints(),

@@ -30,7 +30,7 @@ final class ApiIncidentController extends AbstractController
 
         return $this->json([
             'data' => $result->getRows(),
-            'meta' => ['page' => $result->getPage(), 'perPage' => $result->getPerPage(), 'total' => $result->getTotal()],
+            'meta' => $result->toApiMeta(),
         ]);
     }
 

@@ -8,6 +8,7 @@ use App\Exception\NotFoundException;
 use App\Exception\UnprocessableEntityException;
 use App\Model\IncidentDetail;
 use App\Model\IncidentStatus;
+use App\Model\InfringementArticle;
 use App\Model\SanctionOption;
 use App\Repository\IncidentDetailRepositoryInterface;
 use App\Repository\IncidentRepositoryInterface;
@@ -39,10 +40,10 @@ final class AdjudicationService
         }
 
         $articles = $this->articles->findAll();
-        $first = $articles[0] ?? null;
-        $defaultSanction = $first === null ? null
-            : SanctionOption::forPreset($first->getDefaultPenaltyType(), $first->getDefaultSanctionValue());
-        $defaultPoints = $first?->getDefaultPoints() ?? 0;
+        $preset = $this->reportedArticle($articles, $incident->getInfringementArticleId());
+        $defaultSanction = $preset === null ? null
+            : SanctionOption::forPreset($preset->getDefaultPenaltyType(), $preset->getDefaultSanctionValue());
+        $defaultPoints = $preset?->getDefaultPoints() ?? 0;
         $current = $this->penalties->sumActivePoints($incident->getAccusedDriverId());
 
         return new AdjudicationForm(
@@ -53,6 +54,23 @@ final class AdjudicationService
             $defaultPoints,
             $current,
             $current + $defaultPoints,
+            $preset?->getId(),
         );
+    }
+
+    /**
+     * The article cited in the protest preselects the form; the first catalogue entry is only a fallback.
+     *
+     * @param list<InfringementArticle> $articles
+     */
+    private function reportedArticle(array $articles, int $reportedArticleId): ?InfringementArticle
+    {
+        foreach ($articles as $article) {
+            if ($article->getId() === $reportedArticleId) {
+                return $article;
+            }
+        }
+
+        return $articles[0] ?? null;
     }
 }

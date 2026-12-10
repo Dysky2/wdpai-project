@@ -91,7 +91,7 @@
         </table>
 
         <div class="table-footer">
-            <p data-incidents-summary role="status"><?= $view->te('incidents.summary', ['shown' => (int) $shown, 'total' => (int) $total]) ?></p>
+            <p data-incidents-summary role="status"><?= $view->tpe('incidents.summary', (int) $total, ['shown' => (int) $shown, 'total' => (int) $total]) ?></p>
             <div data-incidents-pager>
                 <?php require __DIR__ . '/../partials/pagination.html.php'; ?>
             </div>

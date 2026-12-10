@@ -23,8 +23,12 @@ final class AdjudicationForm
         private readonly int $defaultPoints,
         private readonly int $currentPoints,
         private readonly int $projectedPoints,
+        private readonly ?int $defaultArticleId = null,
     ) {
     }
+
+    /** Article preselected in the form: the one cited in the protest (null only for an empty catalogue). */
+    public function getDefaultArticleId(): ?int { return $this->defaultArticleId; }
 
     public function getIncident(): IncidentDetail { return $this->incident; }
     /** @return list<InfringementArticle> */

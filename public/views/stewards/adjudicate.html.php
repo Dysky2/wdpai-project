@@ -64,7 +64,7 @@
             <div class="points-row">
                 <input type="number" id="points" name="points" min="0" max="3" value="<?= (int) $defaultPoints ?>" inputmode="numeric" data-current-points="<?= (int) $currentPoints ?>">
                 <p class="text-muted"><?= $view->te('adjudicate.points_hint') ?><br>
-                    <span class="accent-text"><?= $view->te('adjudicate.balance_current', ['points' => (int) $currentPoints]) ?> <span data-projected-points><?= (int) $projectedPoints ?></span> <?= $view->te('adjudicate.points_unit') ?></span></p>
+                    <span class="accent-text"><?= $view->tpe('adjudicate.balance_current', (int) $currentPoints, ['points' => (int) $currentPoints]) ?> <span data-projected-points><?= (int) $projectedPoints ?></span> <?= $view->te('adjudicate.points_unit') ?></span></p>
             </div>
             <?php if (isset($errors['points'])): ?>
                 <p class="form-field__error"><?= $view->e($errors['points']) ?></p>
