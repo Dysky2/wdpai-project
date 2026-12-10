@@ -1,15 +1,19 @@
 # Production stack for a shared VPS (no sudo, no firewall): every published port is public,
-# so only `server` (HTTPS) is published. Usage (see README, section "Deploy"):
-#   cp .env.production.example .env   # fill in every value
-#   docker compose -f docker-compose.prod.yaml up -d --build
+# so only `server` (plain HTTP on ${APP_PORT}) is published.
+# Images are built by CI (.github/workflows/deploy.yml) and pulled from GHCR; this file needs no
+# source code on the VPS (no build context, no bind mounts). Usage on the VPS (see README, "Deploy"):
+#   cp .env.production.example .env   # fill in every value, chmod 600 .env
+#   docker compose -f docker-compose.prod.yaml pull && docker compose -f docker-compose.prod.yaml up -d
 # Optional tools on 127.0.0.1 only (SSH tunnel): add `--profile tools`.
 name: apexsteward
 
 x-app-env: &app-env
   APP_NAME: ApexSteward
   APP_ENV: ${APP_ENV:-production}
-  # Secure flag of the session cookie; `false` only as an emergency switch for plain HTTP.
-  SESSION_SECURE_COOKIE: ${SESSION_SECURE_COOKIE:-true}
+  # Secure flag of the session cookie. Deliberately false by default: this deployment has no TLS
+  # (project decision), and a Secure cookie is never sent back over plain HTTP, so login would fail.
+  # Set it to true as soon as the app is served over HTTPS.
+  SESSION_SECURE_COOKIE: ${SESSION_SECURE_COOKIE:-false}
   DB_HOST: db
   DB_PORT: 5432
   DB_NAME: ${DB_NAME:?set DB_NAME in .env}
@@ -23,23 +27,18 @@ x-app-env: &app-env
   SMTP_ENCRYPTION: ${SMTP_ENCRYPTION:-}
   SMTP_FROM: ${SMTP_FROM:-stewards@apexsteward.local}
 
-x-app-build: &app-build
-  context: .
-  dockerfile: docker/php/Dockerfile
-  args:
-    APP_BUILD_ENV: production
+# Image names must match the `image` matrix in .github/workflows/deploy.yml.
+# IMAGE_PREFIX may point at locally built images for testing (e.g. IMAGE_PREFIX=apexsteward-local).
+x-php-image: &php-image ${IMAGE_PREFIX:-ghcr.io/dysky2/wdpai-project}-php:${IMAGE_TAG:-latest}
 
 services:
   server:
-    build:
-      context: .
-      dockerfile: docker/nginx/Dockerfile.prod
+    image: ${IMAGE_PREFIX:-ghcr.io/dysky2/wdpai-project}-nginx:${IMAGE_TAG:-latest}
     ports:
       # The only published port: a free high port chosen on the VPS, never committed.
-      - "${APP_PORT:?set APP_PORT in .env (a free port above 1024)}:443"
+      - "${APP_PORT:?set APP_PORT in .env (a free port above 1024)}:80"
     volumes:
       - uploads:/app/public/uploads:ro
-      - certs:/certs:ro
     depends_on:
       php:
         condition: service_healthy
@@ -48,8 +47,7 @@ services:
       - app-network
 
   php:
-    build: *app-build
-    image: ${COMPOSE_PROJECT_NAME}-app
+    image: *php-image
     environment: *app-env
     volumes:
       - uploads:/app/public/uploads
@@ -71,10 +69,9 @@ services:
       - pg-network
 
   cron:
-    image: ${COMPOSE_PROJECT_NAME}-app
-    pull_policy: never
+    # Same image as php (built with APP_BUILD_ENV=production, crontab baked in as /etc/crontabs/www-data).
+    image: *php-image
     # crond does not inherit the container environment, so dump DB_*, APP_* and SMTP_* to /etc/cron.env first.
-    # The job itself runs as www-data (crontab baked into the production image as /etc/crontabs/www-data).
     command:
       - sh
       - -c
@@ -93,9 +90,8 @@ services:
       - pg-network
 
   db:
-    build:
-      context: .
-      dockerfile: docker/db/Dockerfile
+    # postgres:16-alpine with db/ (schema and seed) baked in; the scripts run only on an empty volume.
+    image: ${IMAGE_PREFIX:-ghcr.io/dysky2/wdpai-project}-db:${IMAGE_TAG:-latest}
     environment:
       POSTGRES_DB: ${DB_NAME:?set DB_NAME in .env}
       POSTGRES_USER: ${DB_USER:?set DB_USER in .env}
@@ -110,22 +106,6 @@ services:
     restart: unless-stopped
     networks:
       - pg-network
-
-  acme:
-    build:
-      context: .
-      dockerfile: docker/acme/Dockerfile
-    environment:
-      DUCKDNS_SUBDOMAIN: ${DUCKDNS_SUBDOMAIN:?set DUCKDNS_SUBDOMAIN in .env}
-      DUCKDNS_TOKEN: ${DUCKDNS_TOKEN:?set DUCKDNS_TOKEN in .env}
-      ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL in .env}
-      ACME_SERVER: ${ACME_SERVER:-https://acme-v02.api.letsencrypt.org/directory}
-    volumes:
-      - acme-data:/data
-      - certs:/certs
-    restart: unless-stopped
-    networks:
-      - acme-network
 
   # --- Optional tools (`--profile tools`), bound to 127.0.0.1 only: open them through an SSH tunnel. ---
   mailpit:
@@ -158,10 +138,7 @@ volumes:
   pgdata:
   uploads:
   logs:
-  certs:
-  acme-data:
 
 networks:
   app-network:
   pg-network:
-  acme-network:

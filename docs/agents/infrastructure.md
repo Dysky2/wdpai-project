@@ -219,13 +219,13 @@ Pamiętaj: skrypty z `./db` wykonują się tylko na pustym wolumenie; po zmianie
 
 ## 8. Deploy (K36)
 
-Wymagania: publiczny URL, wersja z `main`, produkcyjna baza z importem schematu i seeda, zmienne środowiskowe w panelu, trwały dysk na `public/uploads`, HTTPS, link i krótki opis w README.
+Wymagania: publiczny URL, wersja z `main`, produkcyjna baza z importem schematu i seeda, zmienne środowiskowe w panelu, trwały dysk na `public/uploads`, link i krótki opis w README.
 
 Wybór platformy (sprawdź aktualne limity darmowych planów przed decyzją):
-- **VPS + Docker Compose** (rekomendowane: ta sama konfiguracja co lokalnie). Dodaj `docker-compose.prod.yaml` (bez bind-mountów, bez `pgadmin` i `mailpit`, `restart: unless-stopped`, `APP_ENV=production`) oraz HTTPS: usługa `acme` (`docker/acme/`, klient lego, certyfikat Let's Encrypt dla `<DUCKDNS_SUBDOMAIN>.duckdns.org` metodą DNS-01 przez DuckDNS, odnawiany w pętli) i Nginx z TLS (`docker/nginx/nginx.prod.conf`, `Dockerfile.prod`) jako jedyny opublikowany port.
+- **VPS + Docker Compose** (rekomendowane: ta sama konfiguracja co lokalnie). Dodaj `docker-compose.prod.yaml` (bez bind-mountów, bez `pgadmin` i `mailpit`, `restart: unless-stopped`, `APP_ENV=production`). Wybrany wariant (decyzja właściciela projektu): współdzielony VPS bez TLS, Nginx (`docker/nginx/nginx.prod.conf`, `Dockerfile.prod`) na zwykłym HTTP jako jedyny opublikowany port `${APP_PORT}`, `SESSION_SECURE_COOKIE=false`, bez HSTS. Obrazy `ghcr.io/dysky2/wdpai-project-{nginx,php,db}` buduje i publikuje `.github/workflows/deploy.yml` (push do `main`), a job `deploy` kopiuje `docker-compose.prod.yaml` na VPS przez SSH i wykonuje `pull` + `up -d`; `.env` na VPS tworzy się ręcznie.
 - **PaaS (Render, Railway, Fly.io):** zwykle jeden kontener na usługę, więc potrzebny `Dockerfile.prod` z Nginx i PHP-FPM w jednym obrazie (supervisord) oraz zarządzany Postgres i wolumen na uploady.
 
-Obowiązkowe po wdrożeniu: logowanie na oba konta demo, pełny przepływ protestu i orzeczenia, e-mail (prawdziwy SMTP lub środowisko testowe), uruchomienie CRON, ciasteczka z flagą `Secure`.
+Obowiązkowe po wdrożeniu: logowanie na oba konta demo, pełny przepływ protestu i orzeczenia, e-mail (prawdziwy SMTP lub środowisko testowe), uruchomienie CRON, ciasteczko sesji z `HttpOnly` i `SameSite=Lax` (flaga `Secure` dopiero po włączeniu HTTPS).
 Opcjonalnie: GitHub Actions (`php -l`, `phpunit`, `docker compose config`) jako dowód jakości do K7/K31.
 
 ---
