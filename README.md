@@ -393,13 +393,13 @@ Autoloader Composera (`vendor/`) generuje się automatycznie: obraz PHP wykonuje
 
 ---
 
-## Testy jednostkowe (PHPUnit)
+## Testy (PHPUnit)
 
 ```bash
 docker compose exec php composer test
 ```
 
-Testy (`tests/Unit/`, konfiguracja w `phpunit.xml`) nie wymagają bazy, sieci ani poczty: używają fałszywych zależności z `tests/Support/` (repozytoria w pamięci, `FixedClock`, `FakeTransactionRunner` z prawdziwym wycofaniem zmian w pamięci, `FakeMailer`, `FakeUploadedFileHandler`).
+Testy jednostkowe (`tests/Unit/`, konfiguracja w `phpunit.xml`) nie wymagają bazy, sieci ani poczty: używają fałszywych zależności z `tests/Support/` (repozytoria w pamięci, `FixedClock`, `FakeTransactionRunner` z prawdziwym wycofaniem zmian w pamięci, `FakeMailer`, `FakeUploadedFileHandler`).
 
 | Plik | Co sprawdza |
 |---|---|
@@ -411,6 +411,12 @@ Testy (`tests/Unit/`, konfiguracja w `phpunit.xml`) nie wymagają bazy, sieci an
 | `Config/TranslationKeysTest` | identyczny zestaw kluczy w `pl.php` i `en.php` |
 
 ---
+
+**Test integracyjny** (`tests/Integration/AdjudicationIntegrationTest.php`) sprawdza orzekanie kary na prawdziwym PostgreSQL, z prawdziwymi repozytoriami i `db/schema.sql`: zatwierdzenie kary, statusu i zawieszenia w jednej transakcji, pełne wycofanie po błędzie w jej trakcie oraz odrzucenie drugiego orzeczenia w tej samej sprawie. Każdy przypadek tworzy tymczasowy schemat i usuwa go po sobie, więc dane aplikacji nie są ruszane. Bez zmiennej `DB_HOST` (np. w pipeline CI) test jest pomijany.
+
+```bash
+docker compose exec php vendor/bin/phpunit --testsuite integration --testdox
+```
 
 ## Zadanie CRON: wygaszanie punktów karnych
 
